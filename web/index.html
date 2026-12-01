@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Potluck · Wallets</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Potluck <span>wallets</span></h1>
+      <p id="total" aria-live="polite"></p>
+    </header>
+    <main>
+      <form id="pay">
+        <h2>Send money</h2>
+        <label>From <select id="from" required></select></label>
+        <label>To <select id="to" required></select></label>
+        <label>Amount (£) <input id="amount" type="number" min="0.01" step="0.01" value="12.50" required /></label>
+        <label>Note <input id="note" maxlength="140" value="Pizza night" /></label>
+        <button type="submit">Send</button>
+        <p id="result" role="status"></p>
+      </form>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Handle</th><th>Owner</th><th>Balance</th></tr>
+        </thead>
+        <tbody id="wallets"></tbody>
+      </table>
+    </main>
+    <script type="module" src="/wallets.js"></script>
+  </body>
+</html>

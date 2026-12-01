@@ -1,0 +1,62 @@
+{
+  "id": "015-deadlocked-transfers",
+  "number": "015",
+  "title": "Deadlocked Transfers",
+  "summary": "Under load, some wallet transfers fail with 'deadlock detected' and customers have to try again, though balances are always right.",
+  "difficulty": "Advanced",
+  "type": "Investigate",
+  "estimatedMinutes": 45,
+  "stack": [
+    "Node.js",
+    "TypeScript",
+    "PostgreSQL"
+  ],
+  "skills": [
+    "PostgreSQL",
+    "transactions",
+    "row locking",
+    "concurrency",
+    "debugging"
+  ],
+  "status": "live",
+  "incident": "Potluck is a wallet app that friends, flatmates and clubs use to settle up instantly. On busy evenings more and more payments fail with 'The transfer could not be completed. Please try again', and pressing the button again usually works. No money is ever lost and every transfer works when tested on its own, but the failure rate climbs with traffic and PostgreSQL's log is full of errors.",
+  "expectedBehavior": [
+    "Every valid transfer succeeds first time, however many run at once, including payments crossing in opposite directions between the same wallets.",
+    "PostgreSQL detects no deadlocks, balances always match the ledger and the money in all wallets stays £6,400.00.",
+    "A wallet can never be overdrawn, transfers between unrelated wallets still run side by side, and the API responses stay exactly as they are."
+  ],
+  "evidence": [
+    "npm run load · concurrency 1: 0 failed (0.0%) · 2: 1 failed (2.1%) · 4: 4 failed (8.3%) · 8: 7 failed (14.6%) · 16: 17 failed (35.4%) · all 503 transfer_failed",
+    "money in all wallets afterwards: £6400.00 · deadlocks detected by PostgreSQL during the run: 29",
+    "[transfers] #1 → #2 100p FAILED · deadlock detected (40P01) · Process 753 waits for ShareLock on transaction 794; blocked by process 754. Process 754 waits for ShareLock on transaction 793; blocked by process 753.",
+    "postgres ERROR: deadlock detected · Process 753: SELECT id, balance_pence FROM challenge_015.wallets WHERE id = $1 FOR UPDATE · Process 754: SELECT id, balance_pence FROM challenge_015.wallets WHERE id = $1 FOR UPDATE",
+    "[transfers] #2 → #1 137p ok · transfer 53 · risk 13 · 1026 ms"
+  ],
+  "evidenceTitle": "npm run load, the transfers API log and the PostgreSQL log",
+  "mission": "Reproduce the failures under load, read PostgreSQL's deadlock report to see which transactions waited for which rows, work out why two transfers can wait for each other for ever, then make every transfer lock its wallets in a way that cannot deadlock while keeping balances exact and the API unchanged.",
+  "hints": [
+    "Read the full deadlock report in the API log or in docker compose logs postgres. Which statements are the two processes running, and what is each one waiting for?",
+    "Take a failed transfer and the transfer it collided with, for example #1 → #2 and #2 → #1. Write down which wallet row each locks first and which it asks for next. Is the order the same for both?",
+    "Lock both wallets inside the same transaction in one fixed order, for example ascending id (SELECT … WHERE id = ANY($1) ORDER BY id FOR UPDATE), before checking the balance. Retrying on 40P01 only hides the problem."
+  ],
+  "prerequisites": "You need Node.js 20+, npm, and Docker with Compose or PostgreSQL 16. Familiarity with SQL transactions helps.",
+  "setup": [
+    {
+      "title": "Install dependencies",
+      "commands": "npm ci\ncp .env.example .env"
+    },
+    {
+      "title": "Start and seed PostgreSQL",
+      "commands": "docker compose up -d --wait\nnpm run db:setup",
+      "note": "The seed creates 12 wallets holding £6,400.00 in total in the challenge_015 schema."
+    },
+    {
+      "title": "Run the API and put it under load",
+      "commands": "npm run api\nnpm run load",
+      "note": "Use two terminals. The API and the wallet screen listen on 127.0.0.1:3015; npm run load sends 48 transfers at concurrency 1, 2, 4, 8 and 16 and reports failures, the total and PostgreSQL's deadlock count."
+    }
+  ],
+  "investigate": "Run npm run load and watch the API log: each failed transfer prints PostgreSQL's error and detail. Read the matching report in docker compose logs postgres, check pg_stat_database.deadlocks, then follow one failed transfer through server/transfers/transfers.service.ts and note which wallet row it locks first. Keep the balance check, the all-or-nothing transaction and every API response exactly as they are.",
+  "testCommand": "npm test",
+  "verifyNote": "The wallet and transfer contract tests pass on the starter. The concurrency tests intentionally fail until the bug is fixed: they send crossing transfers, a busy mix and circles of transfers all at once, and require every transfer to succeed, PostgreSQL to report zero deadlocks and the total to stay £6,400.00."
+}

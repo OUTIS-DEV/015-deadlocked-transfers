@@ -1,0 +1,27 @@
+{
+  "name": "compilefox-deadlocked-transfers",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "api": "tsx server/index.ts",
+    "dev": "tsx watch server/index.ts",
+    "db:setup": "tsx scripts/setup-db.ts",
+    "load": "tsx scripts/load-transfers.ts",
+    "balances": "tsx scripts/balances.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.6",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}
